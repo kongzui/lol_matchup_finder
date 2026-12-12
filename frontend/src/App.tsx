@@ -2779,7 +2779,7 @@ function HistoryManagerSection({
 }) {
   const visibleItems = [
     ...fixedItems,
-    ...items.filter((item) => !fixedItems.includes(item)),
+    ...sortKorean(items.filter((item) => !fixedItems.includes(item))),
   ];
 
   return (
@@ -3035,14 +3035,15 @@ function ChampionSelect({
 
   return (
     <div className="field champion-select">
-      <label htmlFor={id}>{label}</label>
+      {/* label로 묶으면 이름표를 눌러도 목록이 펼쳐지므로 이름만 연결한다. */}
+      <span id={`${id}-label`}>{label}</span>
       <input
         ref={inputRef}
-        id={id}
         type="text"
         role="combobox"
         autoComplete="off"
         spellCheck={false}
+        aria-labelledby={`${id}-label`}
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={`${id}-list`}
