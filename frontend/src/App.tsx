@@ -3105,17 +3105,24 @@ function SelectField({
   format?: (value: string) => string;
   onChange: (value: string) => void;
 }) {
+  const labelId = useId();
+
   return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
+    <div className="field">
+      {/* label로 묶으면 이름표를 눌러도 목록이 펼쳐지므로 이름만 연결한다. */}
+      <span id={labelId}>{label}</span>
+      <select
+        aria-labelledby={labelId}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
         {options.map((option) => (
           <option key={option} value={option}>
             {format ? format(option) : option}
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
 }
 
