@@ -705,7 +705,8 @@ input[type="checkbox"] {
   font-size: 14px;
 }
 
-.field select {
+.field select,
+.champion-select input {
   padding-right: 28px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238b929f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-position: right 8px center;
@@ -747,6 +748,57 @@ input[type="checkbox"] {
   font-size: 13px;
   line-height: 1.6;
   resize: vertical;
+}
+
+/* 챔피언 검색 드롭다운 */
+.champion-select {
+  position: relative;
+}
+
+.champion-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  max-height: 300px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.champion-options ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.champion-options li {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.champion-options li.active {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.champion-options li[aria-selected="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.champion-options p {
+  padding: 8px;
+  font-size: 13px;
 }
 
 /* 최근검색 */

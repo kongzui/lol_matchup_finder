@@ -17,9 +17,10 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { Dispatch, KeyboardEvent, ReactNode, SetStateAction } from "react";
 import { api, ApiError } from "./api";
+import { searchKorean, sortKorean } from "./hangul";
 import {
   useJobCenter,
   type InterruptedJob,
@@ -2019,13 +2020,10 @@ function DbLookupWorkspace({
                 setBody({ ...body, myChampionKorean: value })
               }
             />
-            <SelectField
+            <ChampionSelect
               label="상대 챔피언"
               value={body.enemyChampionKorean}
-              options={[
-                meta.allLabel,
-                ...meta.champions.map((champ) => champ.koreanName),
-              ]}
+              meta={meta}
               onChange={(value) =>
                 setBody({ ...body, enemyChampionKorean: value })
               }
@@ -2854,7 +2852,10 @@ function RecentEnemyChampionSearches({
   onPick: (champion: string) => void;
   onRemove?: (champion: string) => void;
 }) {
-  const items = ["전체", ...history.filter((item) => item !== "전체")];
+  const items = [
+    "전체",
+    ...sortKorean(history.filter((item) => item !== "전체")),
+  ];
   return (
     <div className="recent-searches" aria-label="최근 상대 챔피언">
       <span>최근 상대 챔피언</span>
@@ -2881,7 +2882,10 @@ function RecentMyChampionSearches({
   onPick: (champion: string) => void;
   onRemove?: (champion: string) => void;
 }) {
-  const items = ["전체", ...history.filter((item) => item !== "전체")];
+  const items = [
+    "전체",
+    ...sortKorean(history.filter((item) => item !== "전체")),
+  ];
   return (
     <div className="recent-searches" aria-label="최근 기준 챔피언">
       <span>최근 기준 챔피언</span>
@@ -2944,16 +2948,146 @@ function ChampionSelect({
   meta: MetaOptions;
   onChange: (value: string) => void;
 }) {
+  const id = useId();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const [open, setOpen] = useState(false);
+  // null이면 아직 검색어를 입력하지 않은 상태라 전체 목록을 보여준다.
+  const [query, setQuery] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const options = useMemo(
+    () => [
+      meta.allLabel,
+      ...meta.champions.map((champion) => champion.koreanName),
+    ],
+    [meta],
+  );
+  const results = useMemo(
+    () => searchKorean(options, query ?? ""),
+    [options, query],
+  );
+
+  useEffect(() => {
+    if (open) {
+      listRef.current?.children[activeIndex]?.scrollIntoView({
+        block: "nearest",
+      });
+    } else if (document.activeElement === inputRef.current) {
+      // 고른 직후 바로 다시 입력하면 이전 이름이 지워지도록 선택해 둔다.
+      inputRef.current?.select();
+    }
+  }, [open, activeIndex, results]);
+
+  const openList = () => {
+    if (open) {
+      return;
+    }
+    setOpen(true);
+    setActiveIndex(Math.max(options.indexOf(value), 0));
+    inputRef.current?.select();
+  };
+
+  const closeList = () => {
+    setOpen(false);
+    setQuery(null);
+  };
+
+  const pick = (option: string) => {
+    closeList();
+    onChange(option);
+  };
+
+  const handleBlur = () => {
+    const typed = query?.trim();
+    const match = results.length === 1 ? results[0] : typed;
+    closeList();
+    // 이름을 다 입력했거나 후보가 하나뿐이면 고르지 않고 나가도 반영한다.
+    if (typed && match && options.includes(match)) {
+      onChange(match);
+    }
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // 한글 조합 중의 키는 조합이 끝난 뒤 다시 들어오므로 건너뛴다.
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) {
+        openList();
+        return;
+      }
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActiveIndex((index) =>
+        Math.max(Math.min(index + step, results.length - 1), 0),
+      );
+    } else if (event.key === "Enter" && open) {
+      event.preventDefault();
+      if (results[activeIndex]) {
+        pick(results[activeIndex]);
+      }
+    } else if (event.key === "Escape" && open) {
+      event.preventDefault();
+      closeList();
+    }
+  };
+
   return (
-    <SelectField
-      label={label}
-      value={value}
-      options={[
-        meta.allLabel,
-        ...meta.champions.map((champion) => champion.koreanName),
-      ]}
-      onChange={onChange}
-    />
+    <div className="field champion-select">
+      <label htmlFor={id}>{label}</label>
+      <input
+        ref={inputRef}
+        id={id}
+        type="text"
+        role="combobox"
+        autoComplete="off"
+        spellCheck={false}
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={
+          open && results.length > 0 ? `${id}-${activeIndex}` : undefined
+        }
+        placeholder="이름 또는 초성 (예: ㄱㄹㅇ)"
+        value={query ?? value}
+        onClick={openList}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActiveIndex(0);
+          setOpen(true);
+        }}
+        onKeyDown={handleKeyDown}
+        onBlur={handleBlur}
+      />
+      {open && (
+        <div
+          className="champion-options"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <ul ref={listRef} id={`${id}-list`} role="listbox" aria-label={label}>
+            {results.map((option, index) => (
+              <li
+                key={option}
+                id={`${id}-${index}`}
+                role="option"
+                aria-selected={option === value}
+                className={index === activeIndex ? "active" : undefined}
+                onMouseMove={() => setActiveIndex(index)}
+                onClick={() => {
+                  // 조합 중이던 글자를 먼저 끝내야 고른 이름이 덮이지 않는다.
+                  inputRef.current?.blur();
+                  pick(option);
+                }}
+              >
+                {option}
+              </li>
+            ))}
+          </ul>
+          {results.length === 0 && <p>일치하는 챔피언이 없어요.</p>}
+        </div>
+      )}
+    </div>
   );
 }
 
