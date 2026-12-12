@@ -3053,6 +3053,11 @@ function ChampionSelect({
         placeholder="이름 또는 초성 (예: ㄱㄹㅇ)"
         value={query ?? value}
         onClick={openList}
+        onDoubleClick={() => {
+          if (open) {
+            pick(meta.allLabel);
+          }
+        }}
         onChange={(event) => {
           setQuery(event.target.value);
           setActiveIndex(0);
