@@ -14,6 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import src.api.main as api_main  # noqa: E402
 from src.api.main import DbSearchBody  # noqa: E402
 from src.cache import MatchCache  # noqa: E402
+from src.db_search_service import (  # noqa: E402
+    find_indexed_enemy_riot_ids,
+    run_indexed_matchup_search,
+)
+from src.riot_client import RiotApiError  # noqa: E402
 from src.search_service import index_memo_player_matches  # noqa: E402
 
 
@@ -145,6 +150,57 @@ class StatShardBackfillTests(unittest.TestCase):
         self.cache.backfill_matchup_stat_shards()
 
         self.assertEqual(self.cache.backfill_matchup_stat_shards(), 0)
+
+
+class AllLaneSearchTests(unittest.TestCase):
+    """라인 전체는 목록·요약·상대 목록 모두에서 라인 조건을 뺀다."""
+
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.cache = MatchCache(str(Path(self.temp_dir.name) / "cache.db"))
+        for match_id, enemy, lane in (
+            ("KR_MID", "enemy-mid", "MIDDLE"),
+            ("KR_TOP", "enemy-top", "TOP"),
+        ):
+            match = _match(match_id, "player", enemy)
+            for participant in match["info"]["participants"]:
+                participant["teamPosition"] = lane
+            self.cache.index_match(match)
+
+    def _search(self, lane_label: str) -> tuple[set[str], int, set[str]]:
+        request = api_main._db_request(
+            DbSearchBody(
+                myChampionKorean="전체",
+                enemyChampionKorean="전체",
+                laneLabel=lane_label,
+                periodKind="전체",
+                targetPuuids=["player"],
+            ),
+            cache=self.cache,
+        )
+        champion_data = Mock(version="16.22.1")
+        payload = run_indexed_matchup_search(
+            request=request, champion_data=champion_data, cache=self.cache
+        )
+        enemy_ids = find_indexed_enemy_riot_ids(
+            request=request, champion_data=champion_data, cache=self.cache
+        )
+        match_ids = {row["match_id"] for row in payload.results}
+        return match_ids, payload.total, set(enemy_ids)
+
+    def test_all_lanes_returns_every_lane(self) -> None:
+        self.assertEqual(
+            self._search("전체"),
+            ({"KR_MID", "KR_TOP"}, 2, {"enemy-mid#KR1", "enemy-top#KR1"}),
+        )
+
+    def test_single_lane_still_filters(self) -> None:
+        self.assertEqual(self._search("탑"), ({"KR_TOP"}, 1, {"enemy-top#KR1"}))
+
+    def test_unknown_lane_is_rejected(self) -> None:
+        with self.assertRaises(RiotApiError):
+            self._search("없는 라인")
 
 
 class PersonTargetRequestTests(unittest.TestCase):

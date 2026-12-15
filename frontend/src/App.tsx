@@ -17,7 +17,15 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
-import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  FormEvent,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Dispatch, KeyboardEvent, ReactNode, SetStateAction } from "react";
 import { api, ApiError } from "./api";
 import { searchKorean, sortKorean } from "./hangul";
@@ -77,9 +85,10 @@ const LEGACY_MULTI_SEARCH_HISTORY_KEY =
   "lol-matchup-finder:multi-search-history";
 const RIOT_ID_HISTORY_LIMIT = 20;
 const ENEMY_CHAMPION_HISTORY_KEY = "lol-matchup-finder:enemy-champion-history";
-const ENEMY_CHAMPION_HISTORY_LIMIT = 20;
+const ENEMY_CHAMPION_HISTORY_LIMIT = 15;
 const MY_CHAMPION_HISTORY_KEY = "lol-matchup-finder:my-champion-history";
-const MY_CHAMPION_HISTORY_LIMIT = 6;
+const MY_CHAMPION_HISTORY_LIMIT = 15;
+const RECENT_CHAMPION_MAX_ROWS = 2;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const LANE_ORDER: Record<string, number> = {
@@ -2852,6 +2861,42 @@ function RecentRiotIdSearches({
   );
 }
 
+// 창이 좁아 목록이 넘치면 오래전에 조회한 챔피언부터 화면에서만 숨긴다.
+function useRecentChampionRowLimit(history: string[]) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) {
+      return;
+    }
+    const fitRows = () => {
+      const chips = Array.from(list.children) as HTMLElement[];
+      chips.forEach((chip) => {
+        chip.hidden = false;
+      });
+      for (const item of [...history].reverse()) {
+        const rows = new Set(
+          chips.filter((chip) => !chip.hidden).map((chip) => chip.offsetTop),
+        );
+        if (rows.size <= RECENT_CHAMPION_MAX_ROWS) {
+          break;
+        }
+        const oldest = chips.find((chip) => chip.dataset.item === item);
+        if (oldest) {
+          oldest.hidden = true;
+        }
+      }
+    };
+    fitRows();
+    const observer = new ResizeObserver(fitRows);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [history]);
+
+  return listRef;
+}
+
 function RecentEnemyChampionSearches({
   history,
   onPick,
@@ -2861,6 +2906,7 @@ function RecentEnemyChampionSearches({
   onPick: (champion: string) => void;
   onRemove?: (champion: string) => void;
 }) {
+  const listRef = useRecentChampionRowLimit(history);
   const items = [
     "전체",
     ...sortKorean(history.filter((item) => item !== "전체")),
@@ -2868,7 +2914,7 @@ function RecentEnemyChampionSearches({
   return (
     <div className="recent-searches" aria-label="최근 상대 챔피언">
       <span>최근 상대 챔피언</span>
-      <div>
+      <div ref={listRef}>
         {items.map((item) => (
           <RecentHistoryChip
             key={item}
@@ -2891,6 +2937,7 @@ function RecentMyChampionSearches({
   onPick: (champion: string) => void;
   onRemove?: (champion: string) => void;
 }) {
+  const listRef = useRecentChampionRowLimit(history);
   const items = [
     "전체",
     ...sortKorean(history.filter((item) => item !== "전체")),
@@ -2898,7 +2945,7 @@ function RecentMyChampionSearches({
   return (
     <div className="recent-searches" aria-label="최근 기준 챔피언">
       <span>최근 기준 챔피언</span>
-      <div>
+      <div ref={listRef}>
         {items.map((item) => (
           <RecentHistoryChip
             key={item}
@@ -2922,7 +2969,7 @@ function RecentHistoryChip({
   onRemove?: (item: string) => void;
 }) {
   return (
-    <span className="recent-chip-wrap">
+    <span className="recent-chip-wrap" data-item={item}>
       <button
         className="recent-chip"
         type="button"
@@ -3260,7 +3307,7 @@ function DbSummary({
   return (
     <SummaryGrid
       title={`${championName(champions, payload.my_champion_key) || "전체"} vs ${championName(champions, payload.enemy_champion_key) || "전체"}`}
-      meta={`${payload.lane_label} · ${payload.period_kind} · ${
+      meta={`${payload.lane_label === champions.allLabel ? "전체 라인" : payload.lane_label} · ${payload.period_kind} · ${
         payload.patch_prefix || "전체 패치"
       }`}
       items={[

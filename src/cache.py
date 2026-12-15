@@ -1071,7 +1071,7 @@ class MatchCache:
         *,
         player_champion_key: str | None,
         enemy_champion_key: str | None,
-        lane: str,
+        lane: str | None,
         start_ts: int | None,
         end_ts: int | None,
         patch_prefix: str | None,
@@ -1080,9 +1080,12 @@ class MatchCache:
         max_index_id: int | None,
     ) -> tuple[str, list[Any]]:
         """조회 목록과 요약이 똑같이 쓰는 WHERE 절을 만든다."""
-        clauses = ["mi.lane = ?"]
-        params: list[Any] = [lane]
+        clauses: list[str] = []
+        params: list[Any] = []
 
+        if lane is not None:
+            clauses.append("mi.lane = ?")
+            params.append(lane)
         if player_puuids is not None:
             if not player_puuids:
                 clauses.append("0")
@@ -1112,7 +1115,7 @@ class MatchCache:
         if max_index_id is not None:
             clauses.append("mi.id <= ?")
             params.append(max(max_index_id, 0))
-        return " AND ".join(clauses), params
+        return " AND ".join(clauses) or "1", params
 
     def get_matchup_index_max_id(self) -> int:
         """페이지와 내보내기가 함께 사용할 현재 인덱스 끝 번호를 반환한다."""
@@ -1127,7 +1130,7 @@ class MatchCache:
         *,
         player_champion_key: str | None,
         enemy_champion_key: str | None,
-        lane: str,
+        lane: str | None,
         start_ts: int | None,
         end_ts: int | None,
         patch_prefix: str | None,
@@ -1173,7 +1176,7 @@ class MatchCache:
         *,
         player_champion_key: str | None,
         enemy_champion_key: str | None,
-        lane: str,
+        lane: str | None,
         start_ts: int | None,
         end_ts: int | None,
         patch_prefix: str | None,
@@ -1239,7 +1242,7 @@ class MatchCache:
         *,
         player_champion_key: str | None,
         enemy_champion_key: str | None,
-        lane: str,
+        lane: str | None,
         start_ts: int | None,
         end_ts: int | None,
         patch_prefix: str | None,

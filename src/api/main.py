@@ -21,6 +21,7 @@ from src.config import AppConfig, load_config
 from src.db_search_service import (
     DB_DEFAULT_PERIOD_LABEL,
     DB_ENEMY_ALL_LABEL,
+    DB_LANE_OPTIONS,
     DB_PERIOD_OPTIONS,
     IndexedMatchupSearchPayload,
     IndexedMatchupSearchRequest,
@@ -59,7 +60,6 @@ from src.static_data import (
     stat_shard_name,
 )
 from src.timeline import extract_player_build_timeline
-from src.utils import LANE_LABELS
 from src.utils import RiotIdParseError, parse_riot_id
 
 
@@ -1403,7 +1403,7 @@ def _build_meta_options() -> dict[str, Any]:
     ]
     return {
         "champions": champions,
-        "laneOptions": LANE_LABELS,
+        "laneOptions": DB_LANE_OPTIONS,
         "customPeriodLabel": PERIOD_CUSTOM_LABEL,
         "dbPeriodOptions": DB_PERIOD_OPTIONS,
         "defaultDbPeriod": DB_DEFAULT_PERIOD_LABEL,

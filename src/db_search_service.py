@@ -14,12 +14,14 @@ from .search_service import (
     PERIOD_PRESETS,
     SEARCH_ALL_LABEL,
 )
-from .utils import LANE_LABEL_TO_TEAM_POSITION, date_range_to_unix
+from .utils import LANE_LABELS, LANE_LABEL_TO_TEAM_POSITION, date_range_to_unix
 
 
 DB_ALL_LABEL = SEARCH_ALL_LABEL
 DB_ENEMY_ALL_LABEL = DB_ALL_LABEL
 DB_PERIOD_ALL_LABEL = DB_ALL_LABEL
+DB_LANE_ALL_LABEL = DB_ALL_LABEL
+DB_LANE_OPTIONS: tuple[str, ...] = (DB_LANE_ALL_LABEL, *LANE_LABELS)
 DB_PERIOD_OPTIONS: tuple[str, ...] = (
     DB_PERIOD_ALL_LABEL,
     *PERIOD_PRESETS.keys(),
@@ -81,7 +83,7 @@ class _IndexedMatchupFilters:
 
     my_champion_key: str | None
     enemy_champion_key: str | None
-    lane_value: str
+    lane_value: str | None
     start_ts: int
     end_ts: int
     patch_prefix: str | None
@@ -114,9 +116,12 @@ def _resolve_filters(
         if not enemy_champion_key:
             raise RiotApiError("선택한 상대 챔피언을 인식하지 못했습니다.")
 
-    if request.lane_label not in LANE_LABEL_TO_TEAM_POSITION:
-        raise RiotApiError("선택한 라인을 인식하지 못했습니다.")
-    lane_value = LANE_LABEL_TO_TEAM_POSITION[request.lane_label]
+    lane_value: str | None = None
+    if request.lane_label != DB_LANE_ALL_LABEL:
+        lane_value = LANE_LABEL_TO_TEAM_POSITION.get(request.lane_label)
+        if not lane_value:
+            raise RiotApiError("선택한 라인을 인식하지 못했습니다.")
+
     if request.fixed_start_ts is not None and request.fixed_end_ts is not None:
         start_ts = request.fixed_start_ts
         end_ts = request.fixed_end_ts
