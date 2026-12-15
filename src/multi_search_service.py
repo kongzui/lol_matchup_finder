@@ -80,6 +80,7 @@ class MultiSearchPayload:
     success_count: int
     failure_count: int
     discovered_matches: int
+    new_matches: int
     new_match_details: int
     cache_hits: int
     api_calls: int
@@ -165,6 +166,7 @@ def _run_multi_search_unlocked(
     start_ts, end_ts = _request_time_range(request.days)
     cache_hits = 0
     api_calls = 0
+    new_matches = 0
     new_match_details = 0
     indexed_rows = 0
     continuation_advanced_count = 0
@@ -381,6 +383,9 @@ def _run_multi_search_unlocked(
                     "매치 상세를 조회용 데이터로 저장하지 못했습니다."
                 )
                 continue
+            if match_indexed_rows > 0:
+                # 이번 수집으로 조회할 수 있게 된 경기만 새 경기로 센다.
+                new_matches += 1
             indexed_rows += match_indexed_rows
 
         for account in resolved_accounts:
@@ -501,6 +506,7 @@ def _run_multi_search_unlocked(
         success_count=success_count,
         failure_count=len(failures),
         discovered_matches=len(seen_match_ids),
+        new_matches=new_matches,
         new_match_details=new_match_details,
         cache_hits=cache_hits,
         api_calls=api_calls,

@@ -148,6 +148,7 @@ export interface MultiSearchPayload {
   success_count: number;
   failure_count: number;
   discovered_matches: number;
+  new_matches: number;
   new_match_details: number;
   cache_hits: number;
   api_calls: number;

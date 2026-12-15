@@ -371,6 +371,11 @@ input[type="checkbox"] {
   color: var(--danger-text);
 }
 
+.server-ok-text,
+.collection-result {
+  color: var(--ok);
+}
+
 .server-warning-text {
   color: var(--warning-text);
 }

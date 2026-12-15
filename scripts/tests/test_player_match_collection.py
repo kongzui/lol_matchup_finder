@@ -253,6 +253,7 @@ class PlayerMatchCollectionRequestTests(unittest.TestCase):
             success_count=0,
             failure_count=1,
             discovered_matches=10,
+            new_matches=0,
             new_match_details=0,
             indexed_rows=0,
             continuation_advanced_count=0,
@@ -272,7 +273,10 @@ class PlayerMatchCollectionRequestTests(unittest.TestCase):
             )
 
         self.assertEqual(job.status, "failed")
-        self.assertEqual(job.message, "0명 완료 · 1명 확인 필요")
+        self.assertEqual(
+            job.message,
+            "새로 추가된 경기 없음 · 확인한 경기 10판 · 0명 완료 · 1명 확인 필요",
+        )
         self.assertIs(job.result, result)
 
     def test_multi_search_job_with_saved_continuation_is_partial(self) -> None:
@@ -302,6 +306,7 @@ class PlayerMatchCollectionRequestTests(unittest.TestCase):
             success_count=0,
             failure_count=1,
             discovered_matches=100,
+            new_matches=0,
             new_match_details=0,
             indexed_rows=0,
             continuation_advanced_count=1,
@@ -321,7 +326,10 @@ class PlayerMatchCollectionRequestTests(unittest.TestCase):
             )
 
         self.assertEqual(job.status, "partial")
-        self.assertEqual(job.message, "0명 완료 · 1명 확인 필요")
+        self.assertEqual(
+            job.message,
+            "새로 추가된 경기 없음 · 확인한 경기 100판 · 0명 완료 · 1명 확인 필요",
+        )
         self.assertIs(job.result, result)
 
     def test_known_target_dedupe_key_includes_puuid(self) -> None:
@@ -679,6 +687,8 @@ class PlayerMatchCollectionRequestTests(unittest.TestCase):
         _targets: object,
     ) -> None:
         result = SimpleNamespace(
+            discovered_matches=45,
+            new_matches=12,
             success_count=13,
             failure_count=1,
             failures=[MultiSearchFailure("실패유저#KR1", "Riot ID를 찾지 못했습니다.")],
@@ -702,7 +712,10 @@ class PlayerMatchCollectionRequestTests(unittest.TestCase):
             payload = api_main._auto_refresh_payload()
 
         self.assertEqual(payload["status"], "partial")
-        self.assertEqual(payload["message"], "13명 완료 · 1명 확인 필요")
+        self.assertEqual(
+            payload["message"],
+            "새 경기 12판 추가 · 확인한 경기 45판 · 13명 완료 · 1명 확인 필요",
+        )
         self.assertEqual(
             payload["failures"],
             [
@@ -713,11 +726,28 @@ class PlayerMatchCollectionRequestTests(unittest.TestCase):
             ],
         )
 
+    def test_success_message_tells_whether_matches_were_added(self) -> None:
+        """모두 성공해도 새 경기가 있었는지 구분되는 문구를 보여준다."""
+        for new_matches, expected in (
+            (3, "새 경기 3판 추가 · 확인한 경기 8판 · 2명 완료"),
+            (0, "새로 추가된 경기 없음 · 확인한 경기 8판 · 2명 완료"),
+        ):
+            with self.subTest(new_matches=new_matches):
+                result = SimpleNamespace(
+                    discovered_matches=8,
+                    new_matches=new_matches,
+                    success_count=2,
+                    failure_count=0,
+                )
+                self.assertEqual(api_main._collection_result_message(result), expected)
+
     def test_terminal_collection_result_is_not_hidden_by_stale_plan(self) -> None:
         """다시 수집할 사람이 남아도 방금 끝난 결과를 먼저 보여준다."""
         now = 1_800_000_000
         target = {"puuid": "old", "last_collected_at": now - 100 * 86_400}
         result = SimpleNamespace(
+            discovered_matches=0,
+            new_matches=0,
             success_count=0,
             failure_count=1,
             failures=[MultiSearchFailure("Old#KR1", "상세 저장 실패")],

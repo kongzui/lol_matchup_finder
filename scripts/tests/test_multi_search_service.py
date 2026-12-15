@@ -275,6 +275,18 @@ class MultiSearchCompletionTests(unittest.TestCase):
         self.assertEqual(payload.success_count, 2)
         self.assertEqual(set(cache.collected), {"recent", "old"})
 
+    def test_new_matches_counts_shared_match_once_and_skips_indexed(self) -> None:
+        """여러 명이 함께한 경기는 한 번만, 이미 있던 경기는 빼고 센다."""
+        payload, _cache = self._run(
+            riot_ids_raw="One#KR1, Two#KR1",
+            fetch_ids=lambda **_kwargs: ["KR_OLD", "KR_NEW_1", "KR_NEW_2"],
+            fetch_detail=lambda *args: {"match_id": args[2]},
+            existing_index_ids={"KR_OLD"},
+        )
+
+        self.assertEqual(payload.discovered_matches, 3)
+        self.assertEqual(payload.new_matches, 2)
+
     def test_limit_probe_does_not_mark_truncated_user_as_complete(self) -> None:
         payload, cache = self._run(
             riot_ids_raw="Busy#KR1",

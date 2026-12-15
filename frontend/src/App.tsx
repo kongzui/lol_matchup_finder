@@ -1031,6 +1031,9 @@ export default function App() {
             {meta.apiKeyDetected && meta.autoRefresh.targetCount === 0 && (
               <p>관심 유저에서 '앱 시작 시 수집'을 켜면 수집할 수 있어요.</p>
             )}
+            {meta.autoRefresh.status === "succeeded" && (
+              <p className="server-ok-text">{meta.autoRefresh.message}</p>
+            )}
             {collectionNeedsAttention && (
               <p className="server-warning-text">{meta.autoRefresh.message}</p>
             )}
@@ -2089,6 +2092,12 @@ function DbLookupWorkspace({
       <JobProgress job={fetchJob} error={fetchCompletion.error} />
       {fetchResult && (
         <>
+          <p className="collection-result" role="status">
+            {fetchResult.new_matches > 0
+              ? `새 경기 ${fetchResult.new_matches}판 추가`
+              : "새로 추가된 경기 없음"}
+            {` · 확인한 경기 ${fetchResult.discovered_matches}판`}
+          </p>
           <CollectionFailures failures={fetchResult.failures} />
           <MissingMemoPanel
             candidates={fetchResult.resolved_users}
@@ -3197,7 +3206,11 @@ function MultiSummary({ payload }: { payload: MultiSearchPayload }) {
         title={`${payload.resolved_users.length}명 확인 · ${payload.period_label}`}
         meta={`${payload.input_count}개 입력 · 1인당 최대 ${payload.matches_per_player}판`}
         items={[
-          ["새로 저장한 조회 항목", `${payload.indexed_rows}`, "개"],
+          [
+            "새로 추가된 경기",
+            `${payload.new_matches}`,
+            `확인한 ${payload.discovered_matches}판 중`,
+          ],
           [
             "완료 / 확인 필요",
             `${payload.success_count} / ${payload.failure_count}`,

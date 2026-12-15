@@ -37,6 +37,7 @@ from src.multi_search_service import (
     DEFAULT_MULTI_SEARCH_DAYS,
     MULTI_MATCHES_PER_PLAYER_OPTIONS,
     MULTI_PERIOD_OPTIONS,
+    MultiSearchPayload,
     MultiSearchRequest,
     MultiSearchTarget,
     parse_multi_riot_ids,
@@ -607,6 +608,23 @@ def _db_request(
     )
 
 
+def _collection_result_message(result: MultiSearchPayload) -> str:
+    """새로 추가된 경기 수가 먼저 보이는 수집 결과 문구를 만든다."""
+    new_matches_text = (
+        f"새 경기 {result.new_matches}판 추가"
+        if result.new_matches
+        else "새로 추가된 경기 없음"
+    )
+    parts = [
+        new_matches_text,
+        f"확인한 경기 {result.discovered_matches}판",
+        f"{result.success_count}명 완료",
+    ]
+    if result.failure_count:
+        parts.append(f"{result.failure_count}명 확인 필요")
+    return " · ".join(parts)
+
+
 def _create_multi_search_job(
     *,
     request: MultiSearchRequest,
@@ -614,7 +632,6 @@ def _create_multi_search_job(
     origin: str = "manual-multi",
     title: str = "여러 명 경기 수집",
     target_summary: str = "",
-    success_message: str = "수집 완료",
 ) -> JobRecord:
     """멀티서치 job을 생성한다."""
 
@@ -647,14 +664,12 @@ def _create_multi_search_job(
             final_status = "partial"
         else:
             final_status = "failed"
-        result_message = (
-            f"{result.success_count}명 완료 · " f"{result.failure_count}명 확인 필요"
-        )
+        result_message = _collection_result_message(result)
         _jobs.update(
             job.job_id,
             status=final_status,
             progress=1.0,
-            message=success_message if final_status == "succeeded" else result_message,
+            message=result_message,
             error=result_message if final_status == "failed" else None,
             result=result,
         )
@@ -821,10 +836,7 @@ def _auto_refresh_payload(*, api_key_available: bool | None = None) -> dict[str,
                     status["successCount"] = job.result.success_count
                     status["failureCount"] = job.result.failure_count
                     status["failures"] = failures
-                    status["message"] = (
-                        f"{job.result.success_count}명 완료 · "
-                        f"{job.result.failure_count}명 확인 필요"
-                    )
+                    status["message"] = _collection_result_message(job.result)
                 else:
                     status["message"] = job.message or "매치 수집 완료"
             elif job.status == "failed":
@@ -915,7 +927,6 @@ def _start_player_match_collection(
             "앱 시작 자동 수집" if origin == "startup-auto" else "관심 유저 지금 수집"
         ),
         target_summary=f"관심 유저 {len(targets)}명",
-        success_message="매치 수집 완료",
     )
     _set_auto_refresh_status(
         status="running",
