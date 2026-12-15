@@ -45,10 +45,18 @@ if not defined FRONTEND_PORT (
     exit /b 1
 )
 
-echo Starting FastAPI backend on http://127.0.0.1:%BACKEND_PORT%
-start "lol-matchup-backend" cmd /k "cd /d %cd% && call .venv\Scripts\activate.bat && %cd%\.venv\Scripts\python.exe -m uvicorn src.api.main:app --host 127.0.0.1 --port %BACKEND_PORT% --reload --no-access-log"
+echo Backend:  http://127.0.0.1:%BACKEND_PORT%
+echo Frontend: http://127.0.0.1:%FRONTEND_PORT%
 
-echo Starting React frontend on http://127.0.0.1:%FRONTEND_PORT%
+where wt >nul 2>nul
+if errorlevel 1 goto separate_windows
+
+rem Windows Terminal: backend on the left, frontend on the right, in one tab.
+wt -w new new-tab --title lol-matchup --suppressApplicationTitle -d "%cd%" cmd /k "%cd%\.venv\Scripts\python.exe" -m uvicorn src.api.main:app --host 127.0.0.1 --port %BACKEND_PORT% --reload --no-access-log ; split-pane -V --title lol-matchup --suppressApplicationTitle -d "%cd%\frontend" cmd /k set BACKEND_PORT=%BACKEND_PORT%^&^& set FRONTEND_PORT=%FRONTEND_PORT%^&^& npm.cmd run dev
+exit /b 0
+
+:separate_windows
+start "lol-matchup-backend" cmd /k "cd /d %cd% && call .venv\Scripts\activate.bat && %cd%\.venv\Scripts\python.exe -m uvicorn src.api.main:app --host 127.0.0.1 --port %BACKEND_PORT% --reload --no-access-log"
 start "lol-matchup-frontend" cmd /k "cd /d %cd%\frontend && npm.cmd run dev"
 
 echo Open http://127.0.0.1:%FRONTEND_PORT% in your browser.

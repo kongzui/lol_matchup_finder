@@ -43,6 +43,9 @@ CACHE_DB_PATH=data/matchup_finder.db
 run.bat
 ```
 
+Windows Terminal 한 탭에 백엔드(왼쪽)와 프론트(오른쪽)가 나란히 열리고, 창을 닫으면 함께 종료됩니다.
+Windows Terminal이 없으면 창 두 개로 열립니다.
+
 백엔드는 기본 `8000`, React 프론트는 기본 `5173` 포트에서 실행됩니다.
 다른 프로젝트의 프로세스를 종료하지 않고 다음 사용 가능한 포트를 자동으로 선택하며,
 배치 파일에 출력된 React 프론트 주소로 접속하면 됩니다.
